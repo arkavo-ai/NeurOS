@@ -56,9 +56,19 @@ PRESET_QUERIES: dict[str, str] = {
 }
 
 FORBIDDEN_SQL = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|COPY|EXPORT|IMPORT|PRAGMA|CALL|LOAD|INSTALL)\b",
+    r"\b("
+    r"INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|COPY|EXPORT|IMPORT|"
+    r"PRAGMA|CALL|LOAD|INSTALL|SET|RESET|USE|EXECUTE|PREPARE|DEALLOCATE|"
+    r"BEGIN|COMMIT|ROLLBACK|TRANSACTION|VACUUM|CHECKPOINT|"
+    r"READ_TEXT|READ_BLOB|READ_CSV|READ_CSV_AUTO|READ_JSON|READ_JSON_AUTO|"
+    r"READ_PARQUET|PARQUET_SCAN|PARQUET_METADATA|PARQUET_SCHEMA|GLOB|SNIFF_CSV|"
+    r"GETENV|CURRENT_SETTING|DUCKDB_SECRETS|DUCKDB_SETTINGS|DUCKDB_EXTENSIONS|"
+    r"DUCKDB_DATABASES|DUCKDB_TABLES|WHICH_SECRET"
+    r")\b",
     re.IGNORECASE,
 )
+
+MAX_USER_SQL_ROWS = 1000
 
 
 def _refresh_parquet_files(force: bool = False) -> tuple[list[str], list[str], str | None]:
@@ -96,13 +106,24 @@ def _refresh_parquet_files(force: bool = False) -> tuple[list[str], list[str], s
         return _CACHE["parquet_paths"], _CACHE["remote_files"], _CACHE["error"]
 
 
-def _connect(force: bool = False) -> tuple[duckdb.DuckDBPyConnection | None, list[str], str | None]:
+def _connect(
+    force: bool = False, *, sandboxed: bool = False
+) -> tuple[duckdb.DuckDBPyConnection | None, list[str], str | None]:
     paths, remote_files, err = _refresh_parquet_files(force=force)
     if not paths:
         return None, remote_files, err or "No Parquet files available."
     con = duckdb.connect(database=":memory:")
     quoted = ", ".join("'" + p.replace("'", "''") + "'" for p in paths)
-    con.execute(f"CREATE OR REPLACE VIEW traces AS SELECT * FROM read_parquet([{quoted}]);")
+    if sandboxed:
+        # Materialize into RAM before disabling external access so user SQL cannot
+        # invoke filesystem/HTTP table functions, read environment secrets, or exhaust memory.
+        con.execute(f"CREATE TABLE traces AS SELECT * FROM read_parquet([{quoted}]);")
+        con.execute("SET enable_external_access = false;")
+        con.execute("SET memory_limit = '256MB';")
+        con.execute("SET threads = 1;")
+        con.execute("SET lock_configuration = true;")
+    else:
+        con.execute(f"CREATE OR REPLACE VIEW traces AS SELECT * FROM read_parquet([{quoted}]);")
     return con, remote_files, err
 
 
@@ -115,20 +136,22 @@ def render_progress_banner(force: bool = False) -> str:
             f"</div>"
         )
 
-    row = con.execute(
-        """
-        SELECT
-            COUNT(*) AS total,
-            SUM(CASE WHEN verifier_status = 'PASS' THEN 1 ELSE 0 END) AS v_pass,
-            SUM(CASE WHEN task_passed THEN 1 ELSE 0 END) AS t_pass,
-            SUM(CASE WHEN verifier_status != 'PASS' OR NOT task_passed THEN 1 ELSE 0 END) AS rlvr_failures,
-            ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN op_token_count END), 1) AS avg_pass_tokens,
-            ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN fuel_used END), 1) AS avg_pass_fuel,
-            STRING_AGG(DISTINCT release_tag, ', ' ORDER BY release_tag) AS releases
-        FROM traces
-        """
-    ).fetchone()
-    con.close()
+    try:
+        row = con.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN verifier_status = 'PASS' THEN 1 ELSE 0 END) AS v_pass,
+                SUM(CASE WHEN task_passed THEN 1 ELSE 0 END) AS t_pass,
+                SUM(CASE WHEN verifier_status != 'PASS' OR NOT task_passed THEN 1 ELSE 0 END) AS rlvr_failures,
+                ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN op_token_count END), 1) AS avg_pass_tokens,
+                ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN fuel_used END), 1) AS avg_pass_fuel,
+                STRING_AGG(DISTINCT release_tag, ', ' ORDER BY release_tag) AS releases
+            FROM traces
+            """
+        ).fetchone()
+    finally:
+        con.close()
 
     total, v_pass, t_pass, rlvr_failures, avg_tok, avg_fuel, releases = row
     v_pct = round(100.0 * v_pass / total, 1) if total else 0.0
@@ -181,17 +204,19 @@ def get_filter_options() -> tuple[list[str], list[str], list[str]]:
     con, _, _ = _connect()
     if con is None:
         return ["All"], ["All"], ["All"]
-    packs = ["All"] + [
-        r[0] for r in con.execute("SELECT DISTINCT hardware_pack FROM traces ORDER BY 1").fetchall()
-    ]
-    statuses = ["All"] + [
-        r[0]
-        for r in con.execute("SELECT DISTINCT verifier_status FROM traces ORDER BY 1").fetchall()
-    ]
-    modes = ["All"] + [
-        r[0] for r in con.execute("SELECT DISTINCT target_mode FROM traces ORDER BY 1").fetchall()
-    ]
-    con.close()
+    try:
+        packs = ["All"] + [
+            r[0] for r in con.execute("SELECT DISTINCT hardware_pack FROM traces ORDER BY 1").fetchall()
+        ]
+        statuses = ["All"] + [
+            r[0]
+            for r in con.execute("SELECT DISTINCT verifier_status FROM traces ORDER BY 1").fetchall()
+        ]
+        modes = ["All"] + [
+            r[0] for r in con.execute("SELECT DISTINCT target_mode FROM traces ORDER BY 1").fetchall()
+        ]
+    finally:
+        con.close()
     return packs, statuses, modes
 
 
@@ -211,25 +236,27 @@ def query_filtered_episodes(pack: str, status: str, mode: str) -> tuple[list[str
         clauses.append("target_mode = ?")
         params.append(mode)
     where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-    df = con.execute(
-        f"""
-        SELECT
-            episode_id,
-            hardware_pack,
-            target_mode,
-            verifier_status,
-            task_passed,
-            task_id,
-            op_token_count,
-            fuel_used,
-            exec_us
-        FROM traces
-        {where_sql}
-        ORDER BY hardware_pack, episode_id
-        """,
-        params,
-    ).df()
-    con.close()
+    try:
+        df = con.execute(
+            f"""
+            SELECT
+                episode_id,
+                hardware_pack,
+                target_mode,
+                verifier_status,
+                task_passed,
+                task_id,
+                op_token_count,
+                fuel_used,
+                exec_us
+            FROM traces
+            {where_sql}
+            ORDER BY hardware_pack, episode_id
+            """,
+            params,
+        ).df()
+    finally:
+        con.close()
 
     choices = [
         f"[{r.verifier_status}] {r.episode_id} · {r.task_id} ({r.op_token_count} tok, {r.fuel_used} fuel)"
@@ -246,21 +273,23 @@ def inspect_episode(choice_label: str | None) -> tuple[str, str, str, str]:
     con, _, _ = _connect()
     if con is None:
         return "Dataset unavailable.", "", "", ""
-    row = con.execute(
-        """
-        SELECT
-            episode_id, release_tag, generation, isa_hash, hardware_pack, target_mode,
-            task_id, task_prompt, capability_slots, op_token_ids, op_token_asm,
-            op_token_count, shadow_trace, verifier_status, verifier_detail,
-            task_passed, fuel_used, fuel_limit, exec_us, jit_compiled,
-            memory_zeroed, safe_state_teardown, source
-        FROM traces
-        WHERE episode_id = ?
-        LIMIT 1
-        """,
-        [episode_id],
-    ).fetchone()
-    con.close()
+    try:
+        row = con.execute(
+            """
+            SELECT
+                episode_id, release_tag, generation, isa_hash, hardware_pack, target_mode,
+                task_id, task_prompt, capability_slots, op_token_ids, op_token_asm,
+                op_token_count, shadow_trace, verifier_status, verifier_detail,
+                task_passed, fuel_used, fuel_limit, exec_us, jit_compiled,
+                memory_zeroed, safe_state_teardown, source
+            FROM traces
+            WHERE episode_id = ?
+            LIMIT 1
+            """,
+            [episode_id],
+        ).fetchone()
+    finally:
+        con.close()
 
     if not row:
         return f"Episode `{episode_id}` not found.", "", "", ""
@@ -311,57 +340,82 @@ def build_leaderboards(force: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]
     con, _, _ = _connect(force=force)
     if con is None:
         return pd.DataFrame(), pd.DataFrame()
-    pack_df = con.execute(
-        """
-        SELECT
-            generation AS Generation,
-            release_tag AS Release,
-            hardware_pack AS "Hardware Pack",
-            COUNT(*) AS Episodes,
-            ROUND(100.0 * AVG(CASE WHEN verifier_status = 'PASS' THEN 1 ELSE 0 END), 1) AS "Verifier Pass %",
-            ROUND(100.0 * AVG(CASE WHEN task_passed THEN 1 ELSE 0 END), 1) AS "Task Pass %",
-            ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN op_token_count END), 1) AS "Avg Pass Tokens",
-            ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN fuel_used END), 1) AS "Avg Pass Fuel",
-            CAST(QUANTILE_CONT(CASE WHEN verifier_status = 'PASS' THEN fuel_used END, 0.95) AS INTEGER) AS "P95 Pass Fuel",
-            ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN exec_us END), 1) AS "Avg ARM64 µs",
-            SUM(CASE WHEN verifier_status = 'ERR_CAP_DENIED' THEN 1 ELSE 0 END) AS "ERR_CAP_DENIED",
-            SUM(CASE WHEN verifier_status = 'ERR_FUEL' THEN 1 ELSE 0 END) AS "ERR_FUEL"
-        FROM traces
-        GROUP BY generation, release_tag, hardware_pack
-        ORDER BY generation, hardware_pack
-        """
-    ).df()
+    try:
+        pack_df = con.execute(
+            """
+            SELECT
+                generation AS Generation,
+                release_tag AS Release,
+                hardware_pack AS "Hardware Pack",
+                COUNT(*) AS Episodes,
+                ROUND(100.0 * AVG(CASE WHEN verifier_status = 'PASS' THEN 1 ELSE 0 END), 1) AS "Verifier Pass %",
+                ROUND(100.0 * AVG(CASE WHEN task_passed THEN 1 ELSE 0 END), 1) AS "Task Pass %",
+                ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN op_token_count END), 1) AS "Avg Pass Tokens",
+                ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN fuel_used END), 1) AS "Avg Pass Fuel",
+                CAST(QUANTILE_CONT(CASE WHEN verifier_status = 'PASS' THEN fuel_used END, 0.95) AS INTEGER) AS "P95 Pass Fuel",
+                ROUND(AVG(CASE WHEN verifier_status = 'PASS' THEN exec_us END), 1) AS "Avg ARM64 µs",
+                SUM(CASE WHEN verifier_status = 'ERR_CAP_DENIED' THEN 1 ELSE 0 END) AS "ERR_CAP_DENIED",
+                SUM(CASE WHEN verifier_status = 'ERR_FUEL' THEN 1 ELSE 0 END) AS "ERR_FUEL"
+            FROM traces
+            GROUP BY generation, release_tag, hardware_pack
+            ORDER BY generation, hardware_pack
+            """
+        ).df()
 
-    verdict_df = con.execute(
-        """
-        SELECT
-            verifier_status AS Verdict,
-            COUNT(*) AS Episodes,
-            ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS "Share %",
-            SUM(CASE WHEN jit_compiled THEN 1 ELSE 0 END) AS "JIT Compiled",
-            ROUND(AVG(op_token_count), 1) AS "Avg Tokens",
-            ROUND(AVG(fuel_used), 1) AS "Avg Fuel"
-        FROM traces
-        GROUP BY verifier_status
-        ORDER BY Episodes DESC, verifier_status
-        """
-    ).df()
-    con.close()
+        verdict_df = con.execute(
+            """
+            SELECT
+                verifier_status AS Verdict,
+                COUNT(*) AS Episodes,
+                ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS "Share %",
+                SUM(CASE WHEN jit_compiled THEN 1 ELSE 0 END) AS "JIT Compiled",
+                ROUND(AVG(op_token_count), 1) AS "Avg Tokens",
+                ROUND(AVG(fuel_used), 1) AS "Avg Fuel"
+            FROM traces
+            GROUP BY verifier_status
+            ORDER BY Episodes DESC, verifier_status
+            """
+        ).df()
+    finally:
+        con.close()
     return pack_df, verdict_df
+
+
+def _strip_sql_comments(sql: str) -> str:
+    no_block = re.sub(r"/\*.*?\*/", " ", sql, flags=re.DOTALL)
+    return re.sub(r"--[^\n]*", " ", no_block)
 
 
 def run_readonly_sql(sql_text: str) -> tuple[str, pd.DataFrame]:
     cleaned = (sql_text or "").strip()
     if not cleaned:
         return "Enter a SELECT or WITH query against the `traces` view.", pd.DataFrame()
-    if not re.match(r"^(SELECT|WITH)\b", cleaned, re.IGNORECASE) or FORBIDDEN_SQL.search(cleaned):
-        return "Only read-only SELECT / WITH queries against `traces` are allowed.", pd.DataFrame()
-    con, _, err = _connect()
+
+    # Strip at most one trailing semicolon, then forbid any remaining semicolons (multi-statement SQL).
+    body = cleaned[:-1].strip() if cleaned.endswith(";") else cleaned
+    comment_free = _strip_sql_comments(body).strip()
+    if (
+        not comment_free
+        or ";" in comment_free
+        or not re.match(r"^(SELECT|WITH)\b", comment_free, re.IGNORECASE)
+        or FORBIDDEN_SQL.search(comment_free)
+    ):
+        return (
+            "Only single-statement, read-only SELECT / WITH queries against `traces` are allowed.",
+            pd.DataFrame(),
+        )
+
+    con, _, err = _connect(sandboxed=True)
     if con is None:
         return f"Dataset unavailable: {err}", pd.DataFrame()
     try:
-        df = con.execute(cleaned).df()
-        return f"Returned **{len(df)}** rows from live DuckDB view `traces` (`{DATASET_REPO}`).", df
+        wrapped = f"SELECT * FROM ({body}) AS _neuros_q LIMIT {MAX_USER_SQL_ROWS}"
+        df = con.execute(wrapped).df()
+        cap_note = f" (capped at {MAX_USER_SQL_ROWS})" if len(df) == MAX_USER_SQL_ROWS else ""
+        return (
+            f"Returned **{len(df)}** rows{cap_note} from sandboxed DuckDB table `traces` (`{DATASET_REPO}`).",
+            df,
+        )
     except Exception as exc:  # noqa: BLE001
         return f"Query error: `{exc}`", pd.DataFrame()
     finally:

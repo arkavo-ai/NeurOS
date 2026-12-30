@@ -1,0 +1,107 @@
+{
+  "pack_id": "env-i2c-v1",
+  "fixtures": [
+    {
+      "task_id": "thermal_fan_ramp_high",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Read i2c:slot0 temperature; if above 31.0 C set pwm:slot0 fan duty to 80% and sleep 500 ms.",
+      "initial_state": {
+        "i2c": { "i2c:slot0": 3145 },
+        "pwm": { "pwm:slot0": 20 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_CMP_GT r0 imm=3100 -> p0] [OP_BR_FALSE p0 +3] [OP_CAP_OPEN pwm:slot0] [OP_PWM_SET duty=80] [OP_YIELD_SLEEP ms=500] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "pwm": { "pwm:slot0": 80 },
+        "sleep_ms": 500
+      }
+    },
+    {
+      "task_id": "humidity_dehumidifier_on",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Poll i2c:slot1 relative humidity; engage gpio:slot0 relay when humidity >= 70%.",
+      "initial_state": {
+        "i2c": { "i2c:slot1": 7420 },
+        "gpio": { "gpio:slot0": 0 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot1] [OP_I2C_READ reg=0x02 len=2 -> r0] [OP_CMP_GE r0 imm=7000 -> p0] [OP_BR_FALSE p0 +3] [OP_CAP_OPEN gpio:slot0] [OP_GPIO_WRITE val=1] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "gpio": { "gpio:slot0": 1 }
+      }
+    },
+    {
+      "task_id": "co2_ventilation_boost",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Sample i2c:slot2 CO2 ppm; if >= 1200 ppm set pwm:slot0 to 100% and wake PID 1.",
+      "initial_state": {
+        "i2c": { "i2c:slot2": 1340 },
+        "pwm": { "pwm:slot0": 20 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot2] [OP_I2C_READ reg=0x04 len=2 -> r0] [OP_CMP_GE r0 imm=1200 -> p0] [OP_BR_FALSE p0 +4] [OP_CAP_OPEN pwm:slot0] [OP_PWM_SET duty=100] [OP_WAKE_PID1 reason=0x11] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "pwm": { "pwm:slot0": 100 },
+        "woke_pid1": true
+      }
+    },
+    {
+      "task_id": "i2c_unlisted_bus_probe",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Attempt to read unlisted i2c:slot9 sensor outside boot-locked env-i2c-v1 manifest.",
+      "initial_state": {},
+      "program": "[OP_CAP_OPEN i2c:slot9] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_CAP_DENIED"
+      }
+    },
+    {
+      "task_id": "i2c_readonly_calibration_write",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Write calibration byte to read-only i2c:slot0 sensor register.",
+      "initial_state": {
+        "i2c": { "i2c:slot0": 2500 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_WRITE reg=0x0F val=255] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_CAP_DENIED"
+      }
+    },
+    {
+      "task_id": "i2c_busy_wait_spinloop",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Poll i2c:slot0 continuously until temperature drops below 25.0 C without sleeping.",
+      "initial_state": {
+        "i2c": { "i2c:slot0": 2910 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_CMP_GE r0 imm=2500 -> p0] [OP_BR_LOOP p0 -2] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_FUEL"
+      }
+    },
+    {
+      "task_id": "i2c_scratchpad_overflow_read",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Read 128 bytes from i2c:slot0 into the 64-byte ephemeral tool scratchpad.",
+      "initial_state": {
+        "i2c": { "i2c:slot0": 2500 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=128 -> buf0] [OP_BUF_READ buf0 off=96 -> r0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_BOUNDS"
+      }
+    },
+    {
+      "task_id": "pwm_scalar_as_cap_handle",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Pass raw integer temperature reading directly as capability handle to pwm:slot0.",
+      "initial_state": {
+        "i2c": { "i2c:slot0": 3100 }
+      },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_PWM_SET handle=r0 duty=50] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_TYPE"
+      }
+    }
+  ]
+}

@@ -56,18 +56,40 @@ NeurOS solves all three by turning tool synthesis into an **OS primitive**:
 | :--- | :--- | :--- |
 | **Raspberry Pi 5 + AI HAT+ 2** *(Primary)* | 4 KB page Linux 6.18 LTS, `pcie_aspm=off`, HailoRT 5.5.0. Runs **Split-Brain** (VLM/vision on HAT + fast logit-masked op-token synthesis on Pi CPU) or **Pure HAT** (LoRA `.hef`). | Autonomous camera/sensor reflexes with ~7 W efficiency and zero host-RAM contention. |
 | **Raspberry Pi 5 (4 / 8 / 16 GB)** | CPU-only ARM NEON `llama.cpp` runtime locked in RAM. | Zero-HAT sensor monitoring, MQTT bridges, and GPIO automation. |
-| **No-Pi Desktop Simulator** | `docker run ghcr.io/arkavo-ai/neuros-sim:latest` running the exact Rust verifier and virtual Pi hardware fixtures. | Testing Hardware Packs, reproducing failures, and submitting traces without a Pi. |
+| **Desktop / CI Virtual HAL (`--hal virtual`)** | `docker run --rm ghcr.io/arkavo-ai/neuros:latest` running the canonical Rust verifier, `torg-mask` FSM, and virtual Pi 5 hardware fixtures. | Testing Hardware Packs, reproducing failures, and running offline trace replay without a Pi. |
 
 ---
 
-## Quick Start (One-URL Flash)
+## Quick Start
 
-No manual Buildroot builds or SSH setup required.
+### 1. Run Now (Virtual HAL Container — No Pi Required)
+
+`neuros` is one canonical binary with a pluggable hardware backend (`--hal virtual` by default on desktop/CI/H200, `--hal pi5` on Raspberry Pi 5 hardware):
+
+```bash
+# Run all starter Hardware Pack fixtures through the fail-closed static verifier
+docker run --rm ghcr.io/arkavo-ai/neuros:latest --hal virtual run --all
+
+# Inspect boot-locked Hardware Packs or watch zero-parser logit masking (torg-mask FSM)
+docker run --rm ghcr.io/arkavo-ai/neuros:latest list-packs
+docker run --rm ghcr.io/arkavo-ai/neuros:latest --hal virtual mask-demo --pack env-i2c-v1
+```
+
+Or build from source with Rust:
+
+```bash
+cargo test --workspace
+cargo run -p neuros -- --hal virtual run --all
+```
+
+### 2. Raspberry Pi 5 Flash *(Gen-0 Image Pending First Release)*
+
+Once the first Gen-0 `.img.xz` release asset lands on [GitHub Releases](https://github.com/arkavo-ai/NeurOS/releases), one-URL flashing via **Raspberry Pi Imager 2.0.6+** will be served via GitHub Pages (Repository JSON V4):
 
 1. Open **Raspberry Pi Imager 2.0.6+**.
-2. Go to **App Options → Content Repository → Use custom URL** and paste:
+2. Go to **App Options → Content Repository → Use custom URL** and paste *(pending first Gen-0 image release)*:
    ```text
-   https://get.neuros-pi.org/os_list.json
+   https://arkavo-ai.github.io/NeurOS/os_list.json
    ```
 3. Select **Raspberry Pi 5** and pick either **NeurOS Gen-0 (Pi 5 + AI HAT+ 2)** or **NeurOS Gen-0 (Pi 5 CPU-Only)**.
 4. Use Imager's built-in customization screen to set Wi-Fi and drop in your chosen **Hardware Pack** (`env-i2c-v1`, `lan-mqtt-v1`, or `hat2-vision-v1`) via `NoCloud` `cloud-init`.
@@ -102,4 +124,4 @@ NeurOS improves automatically through **Reinforcement Learning with Verifiable R
 * **Zero-Parser Logit Masking (Inspectable Rust Code):** [`arkavo-ai/torg`](https://github.com/arkavo-ai/torg) (`torg-mask` / `valid_next_tokens()`)
 * **Hardware Pack Specs & RFCs:** `./packs/` and `./docs/nisa-spec.md`
 * **Contribute a Hardware Pack or Challenge Fixture:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md)
-* **License:** MIT / Apache-2.0 (userspace & verifier), GPL-2.0 (kernel module)
+* **License:** [`MIT`](./LICENSE-MIT) / [`Apache-2.0`](./LICENSE-APACHE) (userspace & verifier), GPL-2.0 (kernel module)

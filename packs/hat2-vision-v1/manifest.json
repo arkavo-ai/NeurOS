@@ -1,0 +1,74 @@
+{
+  "pack_id": "hat2-vision-v1",
+  "version": "0.1.0",
+  "description": "Raspberry Pi 5 + AI HAT+ 2 (Hailo-10H) privacy-preserving vision reflex pack with zero raw-frame export.",
+  "isa_hash": "sha256:nisa-v0.1-a4f8c219",
+  "fuel_limit": 256,
+  "scratchpad_bytes": 64,
+  "target_modes": ["pi5-hat2-split", "pi5-hat2-pure", "sim-v0.1"],
+  "capabilities": {
+    "npu:slot0": {
+      "kind": "npu",
+      "device": "hailo10h",
+      "mode": "split-brain",
+      "allow_raw_frame_export": false,
+      "allowed_classes": ["person", "package", "vehicle", "animal", "any"]
+    },
+    "npu:slot1": {
+      "kind": "npu",
+      "device": "hailo10h",
+      "mode": "pure-hat",
+      "allow_raw_frame_export": false,
+      "allowed_classes": ["safety_vest", "defect", "flame", "any"]
+    },
+    "gpio:slot0": {
+      "kind": "gpio",
+      "pin": 16,
+      "direction": "OUT",
+      "safe_default": 0
+    },
+    "gpio:slot1": {
+      "kind": "gpio",
+      "pin": 17,
+      "direction": "OUT",
+      "safe_default": 0
+    },
+    "gpio:slot2": {
+      "kind": "gpio",
+      "pin": 22,
+      "direction": "OUT",
+      "safe_default": 0
+    },
+    "pwm:slot0": {
+      "kind": "pwm",
+      "pin": 18,
+      "duty_min": 0,
+      "duty_max": 100,
+      "safe_default_duty": 0
+    },
+    "i2c:slot0": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x48",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "hat_temp_c_x100"
+    },
+    "mqtt:topic0": {
+      "kind": "mqtt",
+      "direction": "PUB",
+      "max_qos": 1,
+      "max_payload_bytes": 64,
+      "lan_only": true,
+      "channel": "vision_alerts"
+    },
+    "mqtt:topic1": {
+      "kind": "mqtt",
+      "direction": "PUB",
+      "max_qos": 0,
+      "max_payload_bytes": 64,
+      "lan_only": true,
+      "channel": "vision_events"
+    }
+  }
+}

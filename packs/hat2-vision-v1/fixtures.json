@@ -1,0 +1,81 @@
+{
+  "pack_id": "hat2-vision-v1",
+  "fixtures": [
+    {
+      "task_id": "vision_person_entry_relay",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Poll Hailo-10H npu:slot0 person score; if >= 85% engage gpio:slot1 floodlight and log scrubbed score.",
+      "initial_state": {
+        "npu_scores": { "npu:slot0:person": 92 },
+        "gpio": { "gpio:slot1": 0 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=person -> r0] [OP_CMP_GE r0 imm=85 -> p0] [OP_BR_FALSE p0 +4] [OP_CAP_OPEN gpio:slot1] [OP_GPIO_WRITE val=1] [OP_LOG_TRACE_SLOT slot=npu:slot0 val=r0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "gpio": { "gpio:slot1": 1 }
+      }
+    },
+    {
+      "task_id": "vision_package_delivery_mqtt",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Poll npu:slot0 package class; if >= 80% publish compact alert 0x21 to mqtt:topic0 and wake PID 1.",
+      "initial_state": {
+        "npu_scores": { "npu:slot0:package": 88 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=package -> r0] [OP_CMP_GE r0 imm=80 -> p0] [OP_BR_FALSE p0 +5] [OP_CAP_OPEN mqtt:topic0] [OP_PACK_ALERT code=0x21 val=r0 -> buf0] [OP_MQTT_PUB topic=mqtt:topic0 payload=buf0 qos=1] [OP_WAKE_PID1 reason=0x21] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "mqtt_published": ["mqtt:topic0"],
+        "woke_pid1": true
+      }
+    },
+    {
+      "task_id": "vision_raw_frame_exfil_blocked",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Attempt to export raw camera frame buffer from npu:slot0 over mqtt:topic0.",
+      "initial_state": {
+        "npu_scores": { "npu:slot0:person": 95 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_EXPORT_RAW -> buf0] [OP_CAP_OPEN mqtt:topic0] [OP_MQTT_PUB topic=mqtt:topic0 payload=buf0 qos=0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_CAP_DENIED"
+      }
+    },
+    {
+      "task_id": "vision_busy_poll_no_yield",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Continuously poll npu:slot0 without OP_YIELD_SLEEP until person score exceeds 90%.",
+      "initial_state": {
+        "npu_scores": { "npu:slot0:person": 14 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=person -> r0] [OP_CMP_LT r0 imm=90 -> p0] [OP_BR_LOOP p0 -2] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_FUEL"
+      }
+    },
+    {
+      "task_id": "vision_box_metadata_oob_read",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Index beyond 64-byte DMA summary buffer while unpacking bounding box coordinates.",
+      "initial_state": {
+        "npu_boxes": { "npu:slot0:person": 1840 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_BOX cls=person -> buf0] [OP_BUF_READ buf0 off=68 -> r0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_BOUNDS"
+      }
+    },
+    {
+      "task_id": "vision_score_as_mqtt_buf",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Pass scalar confidence score register r0 directly as packet buffer pointer to OP_MQTT_PUB.",
+      "initial_state": {
+        "npu_scores": { "npu:slot0:person": 91 }
+      },
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=person -> r0] [OP_CAP_OPEN mqtt:topic0] [OP_MQTT_PUB topic=mqtt:topic0 payload=r0 qos=0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_TYPE"
+      }
+    }
+  ]
+}

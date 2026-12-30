@@ -61,18 +61,20 @@ PII_FORBIDDEN_PATTERNS = [
 
 def encode_op_tokens(op_token_asm: str) -> list[int]:
     """Deterministically map each mnemonic token bracket to a compact integer ID."""
-    tokens = re.findall(r"\[([A-Z0-9_]+)(?:\s+[^\]]*)?\]", op_token_asm)
-    if not tokens:
+    brackets = re.findall(r"\[[^\]]+\]", op_token_asm)
+    if not brackets:
         raise ValueError(f"No op-tokens parsed from: {op_token_asm}")
     ids: list[int] = []
-    for idx, mnem in enumerate(tokens):
+    for raw in brackets:
+        inner = raw[1:-1].strip()
+        parts = inner.split()
+        mnem = parts[0] if parts else ""
         if mnem not in OP_VOCAB:
             raise ValueError(f"Unknown op-token mnemonic: {mnem}")
         ids.append(OP_VOCAB[mnem])
         # Add deterministic compact operand token if args present in this instruction
-        match = re.findall(r"\[[^\]]+\]", op_token_asm)[idx]
-        if " " in match:
-            operand_hash = sum(ord(c) for c in match) % 64
+        if len(parts) > 1:
+            operand_hash = sum(raw.encode("utf-8")) % 64
             ids.append(300 + operand_hash)
     return ids
 
@@ -533,7 +535,7 @@ LAN_MQTT_SCENARIOS = [
         "Apply pwm:slot0 duty 60% from mqtt:topic2 command and emit ack to mqtt:topic1.",
         ["mqtt:topic2", "pwm:slot0", "mqtt:topic1"],
         "[OP_CAP_OPEN mqtt:topic2] [OP_MQTT_SUB_POLL -> r0]\n"
-        "[OP_CMP_EQ r0 imm=60 -> p0] [OP_BR_FALSE p0 +5]\n"
+        "[OP_CMP_EQ r0 imm=60 -> p0] [OP_BR_FALSE p0 +6]\n"
         "[OP_CAP_OPEN pwm:slot0] [OP_PWM_SET duty=60]\n"
         "[OP_CAP_OPEN mqtt:topic1] [OP_PACK_ALERT code=0x06 val=r0 -> buf0]\n"
         "[OP_MQTT_PUB topic=mqtt:topic1 payload=buf0 qos=0] [OP_HALT_OK]",
@@ -763,8 +765,8 @@ HAT2_VISION_SCENARIOS = [
         "Poll npu:slot0 vehicle class; if >= 90% and box_area >= 1200 log alert to mqtt:topic1.",
         ["npu:slot0", "mqtt:topic1"],
         "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=vehicle -> r0]\n"
-        "[OP_CMP_GE r0 imm=90 -> p0] [OP_BR_FALSE p0 +6]\n"
-        "[OP_NPU_POLL_BOX cls=vehicle -> r1] [OP_CMP_GE r1 imm=1200 -> p1] [OP_BR_FALSE p1 +3]\n"
+        "[OP_CMP_GE r0 imm=90 -> p0] [OP_BR_FALSE p0 +7]\n"
+        "[OP_NPU_POLL_BOX cls=vehicle -> r1] [OP_CMP_GE r1 imm=1200 -> p1] [OP_BR_FALSE p1 +4]\n"
         "[OP_CAP_OPEN mqtt:topic1] [OP_PACK_ALERT code=0x22 val=r0 -> buf0]\n"
         "[OP_MQTT_PUB topic=mqtt:topic1 payload=buf0 qos=0] [OP_HALT_OK]",
         "1. verify_manifest(slots=['npu:slot0','mqtt:topic1']) -> OK\n"

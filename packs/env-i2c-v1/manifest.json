@@ -1,0 +1,77 @@
+{
+  "pack_id": "env-i2c-v1",
+  "version": "0.1.0",
+  "description": "Environmental I2C sensor monitoring with boot-locked PWM fan/LED and GPIO relay controls.",
+  "isa_hash": "sha256:nisa-v0.1-a4f8c219",
+  "fuel_limit": 256,
+  "scratchpad_bytes": 64,
+  "target_modes": ["pi5-cpu", "pi5-hat2-split", "sim-v0.1"],
+  "capabilities": {
+    "i2c:slot0": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x48",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "temperature_c_x100"
+    },
+    "i2c:slot1": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x44",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "humidity_rh_x100"
+    },
+    "i2c:slot2": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x62",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "co2_ppm"
+    },
+    "i2c:slot3": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x76",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "pressure_hpa_x10"
+    },
+    "i2c:slot4": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x23",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "ambient_lux"
+    },
+    "pwm:slot0": {
+      "kind": "pwm",
+      "pin": 18,
+      "duty_min": 0,
+      "duty_max": 100,
+      "safe_default_duty": 20
+    },
+    "pwm:slot1": {
+      "kind": "pwm",
+      "pin": 19,
+      "duty_min": 0,
+      "duty_max": 100,
+      "safe_default_duty": 0
+    },
+    "gpio:slot0": {
+      "kind": "gpio",
+      "pin": 17,
+      "direction": "OUT",
+      "safe_default": 0
+    },
+    "gpio:slot1": {
+      "kind": "gpio",
+      "pin": 27,
+      "direction": "OUT",
+      "safe_default": 0
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "pack_id": "lan-mqtt-v1",
+  "version": "0.1.0",
+  "description": "LAN-locked MQTT telemetry and alert bridge with strict GPIO/I2C capability boundaries.",
+  "isa_hash": "sha256:nisa-v0.1-a4f8c219",
+  "fuel_limit": 256,
+  "scratchpad_bytes": 64,
+  "target_modes": ["pi5-cpu", "pi5-hat2-split", "sim-v0.1"],
+  "capabilities": {
+    "gpio:slot0": {
+      "kind": "gpio",
+      "pin": 23,
+      "direction": "IN",
+      "safe_default": 0
+    },
+    "gpio:slot1": {
+      "kind": "gpio",
+      "pin": 24,
+      "direction": "IN",
+      "safe_default": 0
+    },
+    "gpio:slot2": {
+      "kind": "gpio",
+      "pin": 25,
+      "direction": "OUT",
+      "safe_default": 0
+    },
+    "gpio:slot3": {
+      "kind": "gpio",
+      "pin": 26,
+      "direction": "IN",
+      "safe_default": 0
+    },
+    "i2c:slot0": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x48",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "board_temp_c_x100"
+    },
+    "i2c:slot1": {
+      "kind": "i2c",
+      "bus": 1,
+      "addr": "0x40",
+      "access": "RO",
+      "reg_max": 16,
+      "label": "bus_voltage_mv"
+    },
+    "pwm:slot0": {
+      "kind": "pwm",
+      "pin": 18,
+      "duty_min": 0,
+      "duty_max": 100,
+      "safe_default_duty": 0
+    },
+    "mqtt:topic0": {
+      "kind": "mqtt",
+      "direction": "PUB",
+      "max_qos": 1,
+      "max_payload_bytes": 64,
+      "lan_only": true,
+      "channel": "alerts"
+    },
+    "mqtt:topic1": {
+      "kind": "mqtt",
+      "direction": "PUB",
+      "max_qos": 1,
+      "max_payload_bytes": 64,
+      "lan_only": true,
+      "channel": "telemetry"
+    },
+    "mqtt:topic2": {
+      "kind": "mqtt",
+      "direction": "SUB",
+      "max_qos": 1,
+      "max_payload_bytes": 64,
+      "lan_only": true,
+      "channel": "commands"
+    }
+  }
+}

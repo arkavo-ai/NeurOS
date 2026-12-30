@@ -1,0 +1,16 @@
+[package]
+name = "neuros"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "NeurOS RAM-native verifier and runtime (--hal virtual / --hal pi5): fail-closed static verifier, torg-mask FSM logit masking, Hardware Pack fixtures, deterministic replay gate, and Zstd Parquet export."
+
+[dependencies]
+arrow-array = "54"
+arrow-schema = "54"
+clap = { version = "4", features = ["derive"] }
+neuros-isa = { path = "../neuros-isa" }
+parquet = { version = "54", default-features = false, features = ["arrow", "zstd"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

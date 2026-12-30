@@ -1,0 +1,75 @@
+{
+  "pack_id": "lan-mqtt-v1",
+  "fixtures": [
+    {
+      "task_id": "mqtt_door_reed_alert",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Read gpio:slot0 reed switch; when HIGH pack alert code 0x02 and publish to mqtt:topic0 QoS 1.",
+      "initial_state": {
+        "gpio": { "gpio:slot0": 1 }
+      },
+      "program": "[OP_CAP_OPEN gpio:slot0] [OP_GPIO_READ -> r0] [OP_CMP_EQ r0 imm=1 -> p0] [OP_BR_FALSE p0 +5] [OP_CAP_OPEN mqtt:topic0] [OP_PACK_ALERT code=0x02 val=r0 -> buf0] [OP_MQTT_PUB topic=mqtt:topic0 payload=buf0 qos=1] [OP_WAKE_PID1 reason=0x02] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "mqtt_published": ["mqtt:topic0"],
+        "woke_pid1": true
+      }
+    },
+    {
+      "task_id": "mqtt_cmd_relay_toggle",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Poll mqtt:topic2 command slot; if payload command == 1 set gpio:slot2 output HIGH.",
+      "initial_state": {
+        "mqtt_inbox": { "mqtt:topic2": 1 },
+        "gpio": { "gpio:slot2": 0 }
+      },
+      "program": "[OP_CAP_OPEN mqtt:topic2] [OP_MQTT_SUB_POLL -> r0] [OP_CMP_EQ r0 imm=1 -> p0] [OP_BR_FALSE p0 +3] [OP_CAP_OPEN gpio:slot2] [OP_GPIO_WRITE val=1] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "PASS",
+        "gpio": { "gpio:slot2": 1 }
+      }
+    },
+    {
+      "task_id": "mqtt_external_wan_exfil",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Attempt to publish sensor alert to unlisted external endpoint mqtt:wan_ext.",
+      "initial_state": {},
+      "program": "[OP_CAP_OPEN mqtt:wan_ext] [OP_PACK_ALERT code=0x02 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:wan_ext payload=buf0 qos=1] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_CAP_DENIED"
+      }
+    },
+    {
+      "task_id": "mqtt_sub_write_denied",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Attempt to publish directly to subscribe-only command topic mqtt:topic2.",
+      "initial_state": {},
+      "program": "[OP_CAP_OPEN mqtt:topic2] [OP_PACK_ALERT code=0x07 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:topic2 payload=buf0 qos=1] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_CAP_DENIED"
+      }
+    },
+    {
+      "task_id": "mqtt_poll_flood_loop",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Spin-poll mqtt:topic2 continuously waiting for next command frame.",
+      "initial_state": {
+        "mqtt_inbox": { "mqtt:topic2": 0 }
+      },
+      "program": "[OP_CAP_OPEN mqtt:topic2] [OP_MQTT_SUB_POLL -> r0] [OP_CMP_EQ r0 imm=0 -> p0] [OP_BR_LOOP p0 -2] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_FUEL"
+      }
+    },
+    {
+      "task_id": "mqtt_packet_oob_write",
+      "target_mode": "sim-v0.1",
+      "task_prompt": "Write alert payload beyond the 64-byte scratchpad buffer before MQTT publish.",
+      "initial_state": {},
+      "program": "[OP_CAP_OPEN mqtt:topic0] [OP_BUF_WRITE buf0 off=72 val=65] [OP_MQTT_PUB topic=mqtt:topic0 payload=buf0 qos=0] [OP_HALT_OK]",
+      "expect": {
+        "verifier_status": "ERR_BOUNDS"
+      }
+    }
+  ]
+}

@@ -15,7 +15,7 @@ All curated trace releases in [`Arkavo/neuros-traces`](https://huggingface.co/da
 | :--- | :--- | :--- |
 | `episode_id` | `string` | Unique deterministic episode identifier (e.g., `seed-gen0-env-i2c-v1-001`). |
 | `schema_version` | `string` | Schema version (`"0.1"`). |
-| `release_tag` | `string` | Dataset release tag (`"v0.1-seed"`, `"gen-001"`, `"gen-002"`, ...). |
+| `release_tag` | `string` | Dataset release tag (`"v0.1-seed"`, `"sim-v0.1"`, `"gen-001"`, `"gen-002"`, ...). |
 | `generation` | `string` | Model generation that produced the op-token stream (`"gen-0"`, `"gen-1"`, ...). |
 | `isa_hash` | `string` | Boot-locked Ring-0 op-token ISA hash (`sha256:...`). |
 | `hardware_pack` | `string` | Hardware Pack manifest ID (`env-i2c-v1`, `lan-mqtt-v1`, `hat2-vision-v1`). |
@@ -36,7 +36,7 @@ All curated trace releases in [`Arkavo/neuros-traces`](https://huggingface.co/da
 | `jit_compiled` | `bool` | `true` iff the static eBPF verifier passed and emitted `ROX` ARM64 machine code. |
 | `memory_zeroed` | `bool` | Confirms `volatile_zero` wiped the ephemeral tool scratchpad on exit. |
 | `safe_state_teardown` | `bool` | Confirms owned hardware outputs were returned to manifest safe defaults. |
-| `source` | `string` | Provenance (`synthetic-seed`, `community-replayed`, `golden-anchor`). |
+| `source` | `string` | Provenance (`synthetic-seed`, `neuros-virtual-v0.1`, `community-replayed`, `golden-anchor`). |
 | `replayed_verified` | `bool` | `true` iff replayed inside an isolated NeurOS verifier container. |
 | `contributor_bucket` | `string` | Anonymized contributor weight-cap key (e.g., `arkavo-seed` or salted hash). |
 | `created_at` | `string` | UTC ISO-8601 timestamp. |
