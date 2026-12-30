@@ -46,3 +46,27 @@ Every program passes four path-sensitive static/metered checks across all reacha
 2. **Register Type System (`ERR_TYPE`):** Tracks register types (`Uninit`, `Scalar`, `CapHandle(Kind)`, `StackBuf(len)`, `Pred`) across control-flow joins. Passing a `Scalar` or `Uninit` register as a capability handle, predicate, or packet buffer pointer fails closed before JIT.
 3. **Bounds & Control-Flow Safety (`ERR_BOUNDS`):** Ephemeral scratchpad `buf0` is fixed at `64` bytes. Any read/write with `len > 64` or `off >= 64`, MQTT payload exceeding `max_payload_bytes`, I2C register exceeding `reg_max`, PWM duty outside `[duty_min, duty_max]`, out-of-bounds/wrong-direction branch, or missing `OP_HALT_OK` fails closed before JIT.
 4. **Deterministic Fuel Ceiling (`ERR_FUEL`):** Default `fuel_limit = 256`. Exhausting fuel halts execution cleanly, resets owned GPIO/PWM outputs (`safe_state_teardown = true`), and wipes `buf0` (`volatile_zero`).
+
+## 4. 32-Bit Packed Word Encoding (`PackedWord`) & Canonical `isa_hash`
+
+For zero-copy `/dev/neuro0` ring transport (`docs/ARCHITECTURE.md` §6), verified `nisa` programs and `torg-mask` FSM token streams lower 1:1 into fixed-width `u32` words (`crates/neuros-isa/src/word.rs`):
+
+```text
+ 31      24 23    18 17    12 11     6 5      0
++----------+--------+--------+--------+--------+
+|  opcode  |  dst   | src_a  | src_b  |  imm6  |
++----------+--------+--------+--------+--------+
+   8 bits    6 bits   6 bits   6 bits   6 bits
+```
+
+* **Registers (`R0..R15`):** Out-of-range register IDs (`>= 16`) fail static verification (`ERR_TYPE`).
+* **Total Control Flow:** Forward conditional branches (`BR_FALSE`, `imm6 >= 1`) and fixed-iteration loops (`LOOP_TAKE imm6`) only; worst-case fuel is bounded statically against `manifest.fuel_limit`.
+* **Canonical `word_isa_hash`:** Computed deterministically as `sha256(canonical_word_opcode_table_json)` via FIPS 180-4 SHA-256 (`crates/neuros-isa/src/sha256.rs`).
+
+## 5. Composite RLVR Reward Function (`crates/neuros-isa/src/reward.rs` & `crates/neuros-py`)
+
+$$R = R_{\text{verify}} + R_{\text{task}} - \mathbf{1}[R_{\text{task}} = 1.0]\cdot(\alpha \cdot |\text{op\_tokens}| + \beta \cdot \text{fuel\_used})$$
+
+* $R_{\text{verify}}$: `-2.0` (`ERR_CAP_DENIED`), `-1.0` (`ERR_PARSE`/`ERR_FUEL`/`ERR_BOUNDS`/`ERR_TYPE`), `+0.2` (`PASS`).
+* $R_{\text{task}}$: `+1.0` iff the program passes **both** nominal and all fault-injected negative cases (`fault_cases`); `0.0` otherwise.
+* Efficiency penalties ($\alpha = 0.01$, $\beta = 0.001$ default) apply only when $R_{\text{task}} = 1.0$.

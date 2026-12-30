@@ -1,0 +1,73 @@
+name: NeurOS RLVR & PyO3 CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/neuros-isa/**"
+      - "crates/neuros/**"
+      - "crates/neuros-py/**"
+      - "packs/**"
+      - "rlvr/**"
+      - "spaces/**"
+      - "tools/**"
+      - ".github/workflows/rlvr-ci.yml"
+  pull_request:
+    paths:
+      - "crates/neuros-isa/**"
+      - "crates/neuros/**"
+      - "crates/neuros-py/**"
+      - "packs/**"
+      - "rlvr/**"
+      - "spaces/**"
+      - "tools/**"
+      - ".github/workflows/rlvr-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: rlvr-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rlvr-and-pyo3:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Python RLVR & maturin dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r rlvr/requirements.txt
+
+      - name: Build canonical neuros binary & adversarial gate
+        run: |
+          cargo build --release --locked -p neuros
+          ./target/release/neuros audit-adversarial
+
+      - name: Lint and build crates/neuros-py PyO3 extension
+        run: |
+          cargo fmt --manifest-path crates/neuros-py/Cargo.toml -- --check
+          PYO3_PYTHON="$PWD/.venv/bin/python" cargo clippy --manifest-path crates/neuros-py/Cargo.toml --features extension-module -- -D warnings
+          VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop --release --manifest-path crates/neuros-py/Cargo.toml
+
+      - name: Run RLVR pytest suite and GRPO dry-run
+        run: |
+          PYTHONPATH=. .venv/bin/pytest rlvr/tests -v
+          PYTHONPATH=. .venv/bin/python rlvr/train_grpo.py --dry-run --output-dir /tmp/grpo-ci-dry-run
+
+      - name: Verify Python syntax & 48-episode seed trace replay parity
+        run: |
+          .venv/bin/python -m py_compile spaces/neuros-inspector/app.py tools/seed_traces.py rlvr/ingest_gate.py rlvr/mine_motifs.py rlvr/train_grpo.py
+          .venv/bin/python tools/seed_traces.py --output /tmp/seed-v0.1.parquet
+          ./target/release/neuros replay --input /tmp/seed-v0.1.parquet --output /tmp/seed-replayed.parquet --dedup-episodes

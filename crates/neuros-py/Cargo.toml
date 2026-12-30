@@ -1,0 +1,19 @@
+[package]
+name = "neuros-py"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/arkavo-ai/NeurOS"
+description = "PyO3 native Rust bindings for NeurOS RLVR reward scoring, 32-bit nisa verification, and torg-mask FSM logit masking (H200 TRL/vLLM hook)."
+
+[lib]
+name = "neuros_py"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+neuros-isa = { path = "../neuros-isa" }
+pyo3 = { version = "0.24", features = ["abi3-py310"] }

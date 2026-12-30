@@ -176,12 +176,24 @@ pub fn run_fixture_to_trace_at(
 ) -> Result<TraceRecord, String> {
     let program = parse_program_asm(&fixture.program)
         .map_err(|e| format!("fixture '{}' parse error: {e}", fixture.task_id))?;
-    let outcome = VirtualPiRuntime::execute(
+    let mut outcome = VirtualPiRuntime::execute(
         &program,
         manifest,
         &fixture.initial_state,
         Some(&fixture.expect),
     );
+    if outcome.task_passed {
+        for fc in &fixture.fault_cases {
+            let f_out =
+                VirtualPiRuntime::execute(&program, manifest, &fc.initial_state, Some(&fc.expect));
+            let ok = f_out.verdict.as_str() == fc.expect.verifier_status
+                && (fc.expect.verifier_status != "PASS" || f_out.task_passed);
+            if !ok {
+                outcome.task_passed = false;
+                break;
+            }
+        }
+    }
 
     let rec = TraceRecord {
         episode_id: format!("sim-gen0-{}-{:03}", manifest.pack_id, seq),

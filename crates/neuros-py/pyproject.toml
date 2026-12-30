@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "neuros-py"
+version = "0.1.0"
+description = "PyO3 Rust bindings for NeurOS RLVR verifier, composite reward engine, and torg-mask FSM logit masking."
+requires-python = ">=3.10"
+license = { text = "MIT OR Apache-2.0" }
+
+[tool.maturin]
+features = ["extension-module"]
+module-name = "neuros_py"

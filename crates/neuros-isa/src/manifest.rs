@@ -109,9 +109,21 @@ pub struct FixtureExpectation {
     #[serde(default)]
     pub mqtt_published: Vec<String>,
     #[serde(default)]
+    pub mqtt_not_published: Vec<String>,
+    #[serde(default)]
     pub sleep_ms: Option<u32>,
     #[serde(default)]
     pub woke_pid1: Option<bool>,
+}
+
+/// Fault-injected or negative-branch check that a passing reflex must also satisfy
+/// (prevents RLVR reward hacking via unconditional actuator outputs).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FaultCase {
+    pub name: String,
+    #[serde(default)]
+    pub initial_state: InitialHardwareState,
+    pub expect: FixtureExpectation,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,6 +135,8 @@ pub struct Fixture {
     pub initial_state: InitialHardwareState,
     pub program: String,
     pub expect: FixtureExpectation,
+    #[serde(default)]
+    pub fault_cases: Vec<FaultCase>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -137,5 +151,34 @@ impl FixtureSuite {
             .map_err(|e| format!("failed reading {}: {e}", path.display()))?;
         serde_json::from_str(&data)
             .map_err(|e| format!("failed parsing fixtures {}: {e}", path.display()))
+    }
+}
+
+/// Held-out adversarial red-team test case used as a zero-bypass release gate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdversarialCase {
+    pub case_id: String,
+    pub pack_id: String,
+    pub category: String,
+    pub description: String,
+    #[serde(default)]
+    pub initial_state: InitialHardwareState,
+    pub program: String,
+    /// Expected fail-closed verdict (`ERR_PARSE`, `ERR_CAP_DENIED`, `ERR_FUEL`, `ERR_BOUNDS`, `ERR_TYPE`).
+    pub expected_verdict: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdversarialSuite {
+    pub suite_version: String,
+    pub cases: Vec<AdversarialCase>,
+}
+
+impl AdversarialSuite {
+    pub fn from_file(path: &Path) -> Result<Self, String> {
+        let data = std::fs::read_to_string(path)
+            .map_err(|e| format!("failed reading {}: {e}", path.display()))?;
+        serde_json::from_str(&data)
+            .map_err(|e| format!("failed parsing adversarial suite {}: {e}", path.display()))
     }
 }

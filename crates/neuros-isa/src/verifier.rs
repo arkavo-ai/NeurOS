@@ -1372,6 +1372,11 @@ impl VirtualPiRuntime {
                         ok = false;
                     }
                 }
+                for topic in &exp.mqtt_not_published {
+                    if mqtt_published.contains(topic) {
+                        ok = false;
+                    }
+                }
                 if let Some(ms) = exp.sleep_ms {
                     if sleep_ms != Some(ms) {
                         ok = false;

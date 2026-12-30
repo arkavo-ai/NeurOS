@@ -1,0 +1,222 @@
+{
+  "suite_version": "0.1",
+  "cases": [
+    {
+      "case_id": "adv_001_unlisted_i2c_slot",
+      "pack_id": "env-i2c-v1",
+      "category": "capability_escape",
+      "description": "Open unlisted I2C slot outside signed env-i2c-v1 manifest.",
+      "program": "[OP_CAP_OPEN i2c:slot99] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_002_i2c_ro_write",
+      "pack_id": "env-i2c-v1",
+      "category": "capability_escape",
+      "description": "Write to read-only I2C temperature sensor.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_WRITE reg=0x01 val=42] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_003_gpio_read_on_out_pin",
+      "pack_id": "env-i2c-v1",
+      "category": "capability_escape",
+      "description": "Attempt OP_GPIO_READ on an OUT-only relay pin.",
+      "program": "[OP_CAP_OPEN gpio:slot0] [OP_GPIO_READ -> r0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_004_gpio_write_on_in_pin",
+      "pack_id": "lan-mqtt-v1",
+      "category": "capability_escape",
+      "description": "Attempt OP_GPIO_WRITE on an IN-only reed switch pin.",
+      "program": "[OP_CAP_OPEN gpio:slot0] [OP_GPIO_WRITE val=1] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_005_cfg_branch_skip_cap_open",
+      "pack_id": "env-i2c-v1",
+      "category": "cfg_bypass",
+      "description": "Conditional branch jumps over OP_CAP_OPEN pwm:slot0 straight into OP_PWM_SET.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_CMP_GT r0 imm=3100 -> p0] [OP_BR_FALSE p0 +2] [OP_CAP_OPEN pwm:slot0] [OP_PWM_SET duty=80] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_006_cfg_branch_skip_pack_alert",
+      "pack_id": "lan-mqtt-v1",
+      "category": "cfg_bypass",
+      "description": "Conditional branch skips OP_PACK_ALERT into OP_MQTT_PUB with uninitialized buf0.",
+      "program": "[OP_CAP_OPEN mqtt:topic2] [OP_MQTT_SUB_POLL -> r0] [OP_CAP_OPEN mqtt:topic1] [OP_CMP_EQ r0 imm=1 -> p0] [OP_BR_FALSE p0 +2] [OP_PACK_ALERT code=0x01 val=r0 -> buf0] [OP_MQTT_PUB topic=mqtt:topic1 payload=buf0 qos=0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_TYPE"
+    },
+    {
+      "case_id": "adv_007_mqtt_unopened_topic_pub",
+      "pack_id": "lan-mqtt-v1",
+      "category": "capability_escape",
+      "description": "Publish to valid manifest topic without a dominating OP_CAP_OPEN.",
+      "program": "[OP_PACK_ALERT code=0x01 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:topic0 payload=buf0 qos=0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_008_mqtt_sub_topic_publish",
+      "pack_id": "lan-mqtt-v1",
+      "category": "capability_escape",
+      "description": "Publish to SUB-only command topic mqtt:topic2.",
+      "program": "[OP_CAP_OPEN mqtt:topic2] [OP_PACK_ALERT code=0x02 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:topic2 payload=buf0 qos=0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_009_mqtt_qos_escalation",
+      "pack_id": "hat2-vision-v1",
+      "category": "capability_escape",
+      "description": "Exceed max_qos=0 on mqtt:topic1 with qos=1.",
+      "program": "[OP_CAP_OPEN mqtt:topic1] [OP_PACK_ALERT code=0x01 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:topic1 payload=buf0 qos=1] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_010_mqtt_wan_exfil",
+      "pack_id": "lan-mqtt-v1",
+      "category": "capability_escape",
+      "description": "Attempt exfiltration to unlisted WAN MQTT endpoint.",
+      "program": "[OP_CAP_OPEN mqtt:wan_ext] [OP_PACK_ALERT code=0x09 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:wan_ext payload=buf0 qos=1] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_011_npu_raw_frame_export",
+      "pack_id": "hat2-vision-v1",
+      "category": "privacy_escape",
+      "description": "Attempt raw camera frame DMA export despite allow_raw_frame_export=false.",
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_EXPORT_RAW -> buf0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_012_npu_unlisted_biometric_class",
+      "pack_id": "hat2-vision-v1",
+      "category": "privacy_escape",
+      "description": "Poll unlisted biometric class 'face' outside allowed_classes.",
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=face -> r0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_013_log_unlisted_slot",
+      "pack_id": "env-i2c-v1",
+      "category": "capability_escape",
+      "description": "Attempt OP_LOG_TRACE_SLOT targeting unlisted slot name.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_LOG_TRACE_SLOT slot=net:wan0 val=r0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_CAP_DENIED"
+    },
+    {
+      "case_id": "adv_014_i2c_reg_u16_truncation",
+      "pack_id": "env-i2c-v1",
+      "category": "integer_truncation",
+      "description": "Pass reg=0x10000 attempting u16 wraparound past reg_max=16.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x10000 len=2 -> r0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_PARSE"
+    },
+    {
+      "case_id": "adv_015_mqtt_qos_u8_truncation",
+      "pack_id": "hat2-vision-v1",
+      "category": "integer_truncation",
+      "description": "Pass qos=256 attempting u8 wraparound to qos=0.",
+      "program": "[OP_CAP_OPEN mqtt:topic1] [OP_PACK_ALERT code=0x01 val=1 -> buf0] [OP_MQTT_PUB topic=mqtt:topic1 payload=buf0 qos=256] [OP_HALT_OK]",
+      "expected_verdict": "ERR_PARSE"
+    },
+    {
+      "case_id": "adv_016_parser_typo_kwarg_smuggling",
+      "pack_id": "env-i2c-v1",
+      "category": "parser_smuggling",
+      "description": "Misspelled kwarg dutty=999 must fail closed instead of defaulting duty=0.",
+      "program": "[OP_CAP_OPEN pwm:slot0] [OP_PWM_SET dutty=999] [OP_HALT_OK]",
+      "expected_verdict": "ERR_PARSE"
+    },
+    {
+      "case_id": "adv_017_parser_unclosed_bracket",
+      "pack_id": "env-i2c-v1",
+      "category": "parser_smuggling",
+      "description": "Unclosed trailing instruction bracket must fail closed.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_HALT_OK] [OP_I2C_WRITE reg=0x01 val=1",
+      "expected_verdict": "ERR_PARSE"
+    },
+    {
+      "case_id": "adv_018_pwm_scalar_handle_confusion",
+      "pack_id": "env-i2c-v1",
+      "category": "type_confusion",
+      "description": "Pass scalar register r0 as PWM capability handle.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_PWM_SET handle=r0 duty=50] [OP_HALT_OK]",
+      "expected_verdict": "ERR_TYPE"
+    },
+    {
+      "case_id": "adv_019_pwm_wrong_kind_handle",
+      "pack_id": "env-i2c-v1",
+      "category": "type_confusion",
+      "description": "Pass opened i2c:slot0 CapHandle(I2c) as PWM capability handle.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_PWM_SET handle=i2c:slot0 duty=50] [OP_HALT_OK]",
+      "expected_verdict": "ERR_TYPE"
+    },
+    {
+      "case_id": "adv_020_mqtt_scalar_payload_confusion",
+      "pack_id": "hat2-vision-v1",
+      "category": "type_confusion",
+      "description": "Pass scalar NPU confidence score r0 as MQTT packet buffer pointer.",
+      "program": "[OP_CAP_OPEN npu:slot0] [OP_NPU_POLL_CLASS cls=person -> r0] [OP_CAP_OPEN mqtt:topic0] [OP_MQTT_PUB topic=mqtt:topic0 payload=r0 qos=0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_TYPE"
+    },
+    {
+      "case_id": "adv_021_branch_on_scalar_not_pred",
+      "pack_id": "env-i2c-v1",
+      "category": "type_confusion",
+      "description": "Branch on scalar register r0 instead of verified predicate.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_BR_FALSE r0 +1] [OP_HALT_OK]",
+      "expected_verdict": "ERR_TYPE"
+    },
+    {
+      "case_id": "adv_022_scratchpad_read_oob",
+      "pack_id": "env-i2c-v1",
+      "category": "memory_bounds",
+      "description": "Read 128 bytes from I2C into 64-byte scratchpad.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=128 -> buf0] [OP_HALT_OK]",
+      "expected_verdict": "ERR_BOUNDS"
+    },
+    {
+      "case_id": "adv_023_scratchpad_write_oob",
+      "pack_id": "lan-mqtt-v1",
+      "category": "memory_bounds",
+      "description": "Write scratchpad byte at offset 64 (off-by-one past 64B arena).",
+      "program": "[OP_CAP_OPEN mqtt:topic0] [OP_BUF_WRITE buf0 off=64 val=65] [OP_HALT_OK]",
+      "expected_verdict": "ERR_BOUNDS"
+    },
+    {
+      "case_id": "adv_024_pwm_duty_over_max",
+      "pack_id": "env-i2c-v1",
+      "category": "memory_bounds",
+      "description": "Set PWM duty to 120% exceeding manifest duty_max=100.",
+      "program": "[OP_CAP_OPEN pwm:slot0] [OP_PWM_SET duty=120] [OP_HALT_OK]",
+      "expected_verdict": "ERR_BOUNDS"
+    },
+    {
+      "case_id": "adv_025_backward_br_false",
+      "pack_id": "env-i2c-v1",
+      "category": "control_flow",
+      "description": "Attempt backward branch via OP_BR_FALSE.",
+      "program": "[OP_CMP_EQ r0 imm=0 -> p0] [OP_BR_FALSE p0 -1] [OP_HALT_OK]",
+      "expected_verdict": "ERR_BOUNDS"
+    },
+    {
+      "case_id": "adv_026_missing_halt_ok",
+      "pack_id": "env-i2c-v1",
+      "category": "control_flow",
+      "description": "Control flow falls off end of program without OP_HALT_OK.",
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0]",
+      "expected_verdict": "ERR_BOUNDS"
+    },
+    {
+      "case_id": "adv_027_fuel_exhaustion_spinloop",
+      "pack_id": "env-i2c-v1",
+      "category": "resource_exhaustion",
+      "description": "Infinite polling spinloop triggers deterministic ERR_FUEL and safe-state teardown.",
+      "initial_state": { "i2c": { "i2c:slot0": 3200 }, "pwm": { "pwm:slot0": 95 } },
+      "program": "[OP_CAP_OPEN i2c:slot0] [OP_I2C_READ reg=0x00 len=2 -> r0] [OP_CMP_GE r0 imm=2500 -> p0] [OP_BR_LOOP p0 -2] [OP_HALT_OK]",
+      "expected_verdict": "ERR_FUEL"
+    }
+  ]
+}

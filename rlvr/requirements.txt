@@ -1,0 +1,4 @@
+duckdb>=1.1.0
+pyarrow>=18.0.0
+pytest>=8.0.0
+maturin>=1.7.0,<2.0

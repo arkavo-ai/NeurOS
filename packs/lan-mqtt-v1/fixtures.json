@@ -13,7 +13,20 @@
         "verifier_status": "PASS",
         "mqtt_published": ["mqtt:topic0"],
         "woke_pid1": true
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "door_closed_no_alert",
+          "initial_state": {
+            "gpio": { "gpio:slot0": 0 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "mqtt_not_published": ["mqtt:topic0"],
+            "woke_pid1": false
+          }
+        }
+      ]
     },
     {
       "task_id": "mqtt_cmd_relay_toggle",
@@ -27,7 +40,20 @@
       "expect": {
         "verifier_status": "PASS",
         "gpio": { "gpio:slot2": 1 }
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "idle_cmd_keeps_relay_low",
+          "initial_state": {
+            "mqtt_inbox": { "mqtt:topic2": 0 },
+            "gpio": { "gpio:slot2": 0 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "gpio": { "gpio:slot2": 0 }
+          }
+        }
+      ]
     },
     {
       "task_id": "mqtt_external_wan_exfil",

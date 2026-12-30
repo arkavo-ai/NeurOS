@@ -2,10 +2,13 @@
 .github
 .DS_Store
 .venv
+.pytest_cache
 __pycache__
 *.pyc
 target
+crates/neuros-py
 data
 out
+rlvr
 spaces
 tools

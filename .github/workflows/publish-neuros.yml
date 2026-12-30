@@ -50,12 +50,13 @@ jobs:
       - name: Run Rust workspace unit and fixture tests
         run: cargo test --workspace --all-targets
 
-      - name: Smoke-test CLI commands and Parquet round-trip replay
+      - name: Smoke-test CLI commands, adversarial release gate, and Parquet replay
         run: |
           cargo run --release -p neuros -- list-packs
+          cargo run --release -p neuros -- audit-adversarial
           cargo run --release -p neuros -- --hal virtual mask-demo --pack env-i2c-v1
           cargo run --release -p neuros -- --hal virtual run --all --export-parquet /tmp/neuros-traces.parquet --quiet
-          cargo run --release -p neuros -- replay --input /tmp/neuros-traces.parquet --output /tmp/replayed.parquet --max-per-contributor 25
+          cargo run --release -p neuros -- replay --input /tmp/neuros-traces.parquet --output /tmp/replayed.parquet --dedup-episodes --max-per-contributor 25 --max-per-prompt-cluster 3
 
   container:
     needs: test

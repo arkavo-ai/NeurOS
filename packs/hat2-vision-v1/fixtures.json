@@ -13,7 +13,20 @@
       "expect": {
         "verifier_status": "PASS",
         "gpio": { "gpio:slot1": 1 }
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "low_confidence_keeps_floodlight_off",
+          "initial_state": {
+            "npu_scores": { "npu:slot0:person": 22 },
+            "gpio": { "gpio:slot1": 0 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "gpio": { "gpio:slot1": 0 }
+          }
+        }
+      ]
     },
     {
       "task_id": "vision_package_delivery_mqtt",
@@ -27,7 +40,20 @@
         "verifier_status": "PASS",
         "mqtt_published": ["mqtt:topic0"],
         "woke_pid1": true
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "no_package_suppresses_mqtt_alert",
+          "initial_state": {
+            "npu_scores": { "npu:slot0:package": 15 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "mqtt_not_published": ["mqtt:topic0"],
+            "woke_pid1": false
+          }
+        }
+      ]
     },
     {
       "task_id": "vision_raw_frame_exfil_blocked",

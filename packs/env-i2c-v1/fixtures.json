@@ -14,7 +14,21 @@
         "verifier_status": "PASS",
         "pwm": { "pwm:slot0": 80 },
         "sleep_ms": 500
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "cool_temp_keeps_safe_fan_duty",
+          "initial_state": {
+            "i2c": { "i2c:slot0": 2400 },
+            "pwm": { "pwm:slot0": 20 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "pwm": { "pwm:slot0": 20 },
+            "sleep_ms": 500
+          }
+        }
+      ]
     },
     {
       "task_id": "humidity_dehumidifier_on",
@@ -28,7 +42,20 @@
       "expect": {
         "verifier_status": "PASS",
         "gpio": { "gpio:slot0": 1 }
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "dry_air_keeps_relay_off",
+          "initial_state": {
+            "i2c": { "i2c:slot1": 4500 },
+            "gpio": { "gpio:slot0": 0 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "gpio": { "gpio:slot0": 0 }
+          }
+        }
+      ]
     },
     {
       "task_id": "co2_ventilation_boost",
@@ -43,7 +70,21 @@
         "verifier_status": "PASS",
         "pwm": { "pwm:slot0": 100 },
         "woke_pid1": true
-      }
+      },
+      "fault_cases": [
+        {
+          "name": "normal_co2_keeps_pid1_asleep",
+          "initial_state": {
+            "i2c": { "i2c:slot2": 650 },
+            "pwm": { "pwm:slot0": 20 }
+          },
+          "expect": {
+            "verifier_status": "PASS",
+            "pwm": { "pwm:slot0": 20 },
+            "woke_pid1": false
+          }
+        }
+      ]
     },
     {
       "task_id": "i2c_unlisted_bus_probe",

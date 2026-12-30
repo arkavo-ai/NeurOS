@@ -7,6 +7,7 @@
 
 use crate::isa::{parse_program_asm, OpCode, Program};
 use crate::manifest::{CapabilitySpec, HardwarePackManifest};
+use crate::word::{lower_program_to_words, PackedWord};
 use std::collections::{BTreeSet, HashMap};
 use thiserror::Error;
 
@@ -398,6 +399,16 @@ impl ProgramBuilder {
 
         let asm = asm_parts.join(" ");
         parse_program_asm(&asm).map_err(|e| DecodeError::Lowering(e.to_string()))
+    }
+
+    /// Deterministically lower a completed `FsmToken` stream directly into 32-bit packed
+    /// `nisa` words (`PackedWord`) ready for `/dev/neuro0`.
+    pub fn lower_to_packed_words(
+        manifest: &HardwarePackManifest,
+        tokens: &[FsmToken],
+    ) -> Result<Vec<PackedWord>, DecodeError> {
+        let program = Self::lower_tokens(manifest, tokens)?;
+        lower_program_to_words(manifest, &program).map_err(DecodeError::Lowering)
     }
 }
 
