@@ -122,6 +122,6 @@ NeurOS improves automatically through **Reinforcement Learning with Verifiable R
 * **Hugging Face Org & Pinned Collection:** [`huggingface.co/Arkavo`](https://huggingface.co/Arkavo) → [**NeurOS (Raspberry Pi 5)**](https://huggingface.co/collections/Arkavo/neuros-raspberry-pi-5-6b3475e3d587dcc5107f998a)
 * **Models, Curated Traces & Live Inspector:** [`Arkavo/neuros-gen-0`](https://huggingface.co/Arkavo/neuros-gen-0) · [`Arkavo/neuros-traces`](https://huggingface.co/datasets/Arkavo/neuros-traces) · [`Arkavo/neuros-inspector`](https://huggingface.co/spaces/Arkavo/neuros-inspector)
 * **Zero-Parser Logit Masking (Inspectable Rust Code):** [`arkavo-ai/torg`](https://github.com/arkavo-ai/torg) (`torg-mask` / `valid_next_tokens()`)
-* **Hardware Pack Specs & RFCs:** `./packs/` and `./docs/nisa-spec.md`
+* **Architecture, Hardware Pack Specs & RFCs:** [`./docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), [`./docs/nisa-spec.md`](./docs/nisa-spec.md), and `./packs/`
 * **Contribute a Hardware Pack or Challenge Fixture:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 * **License:** [`MIT`](./LICENSE-MIT) / [`Apache-2.0`](./LICENSE-APACHE) (userspace & verifier), GPL-2.0 (kernel module)
