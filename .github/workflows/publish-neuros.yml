@@ -3,8 +3,28 @@ name: NeurOS CI & GHCR Release
 on:
   push:
     branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "packs/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/publish-neuros.yml"
   pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "packs/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/publish-neuros.yml"
   workflow_dispatch:
+
+concurrency:
+  group: publish-neuros-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   REGISTRY: ghcr.io
