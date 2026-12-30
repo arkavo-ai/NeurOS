@@ -2,6 +2,8 @@
 
 **A self-evolving, RAM-native edge AI operating system for Raspberry Pi 5.**
 
+**Hugging Face:** [`huggingface.co/Arkavo`](https://huggingface.co/Arkavo) → [**NeurOS (Raspberry Pi 5) Collection**](https://huggingface.co/collections/Arkavo/neuros-raspberry-pi-5-6b3475e3d587dcc5107f998a) ([`Arkavo/neuros-gen-0`](https://huggingface.co/Arkavo/neuros-gen-0) · [`Arkavo/neuros-traces`](https://huggingface.co/datasets/Arkavo/neuros-traces) · [`Arkavo/neuros-inspector`](https://huggingface.co/spaces/Arkavo/neuros-inspector))
+
 NeurOS replaces shell scripts, Python runtimes, and desktop bloat with a kernel-verified, token-level tool fabric. Instead of asking a local LLM to write slow text code onto a microSD card, NeurOS streams compact machine op-tokens straight into RAM, verifies them fail-closed in the Linux kernel, and executes them as native ARM64 hardware reflexes—then improves every week via a community RLVR training loop on Hugging Face H200s.
 
 > **What NeurOS is *not*:** NeurOS is **not** a desktop Ubuntu/Debian remix with a local chatbot wired into `bash`, and it is **not** an app wrapper around Ollama. There is no desktop environment, no interactive shell, no Python interpreter, and no writable root filesystem during normal operation.
@@ -18,7 +20,7 @@ Running agentic workflows on a Raspberry Pi 5 today hits three walls:
 
 NeurOS solves all three by turning tool synthesis into an **OS primitive**:
 
-* **Neuralese-to-RAM Execution:** The model emits compact op-tokens (`8–20` tokens per tool) directly into a pre-allocated RAM buffer—no UTF-8 parsing, no temp files, no subprocesses.
+* **Neuralese-to-RAM Execution:** The model emits compact op-tokens (`8–20` tokens per tool) directly into a pre-allocated RAM buffer—no UTF-8 parsing, no temp files, no subprocesses. The zero-parser, deterministic state-machine logit-masking pattern is already implemented in open Rust code in [`arkavo-ai/torg`](https://github.com/arkavo-ai/torg) (`torg-mask` and `Builder::valid_next_tokens()`).
 * **Kernel-Enforced Safety (Fail-Closed):** Op-tokens lower directly into Linux eBPF bytecode, pass the kernel's static verifier (proving termination, register typing, and bounds), and JIT-compile to read-only-executable (`ROX`) ARM64 instructions. Allowed GPIO pins, I2C addresses, and LAN CIDRs are **boot-locked** in the signed hardware manifest.
 * **1:1 Auditable Shadow Traces:** Even though the model synthesizes compact op-tokens, every verified tool deterministically decompiles into a human-readable execution trace for live inspection and logging.
 * **Sub-Millisecond Sleep-Mode Reflexes:** Once a tool is pinned in RAM, the LLM can sleep while the kernel runs the compiled hardware reflex in microseconds—waking PID 1 only on real sensor anomalies.
@@ -54,7 +56,7 @@ NeurOS solves all three by turning tool synthesis into an **OS primitive**:
 | :--- | :--- | :--- |
 | **Raspberry Pi 5 + AI HAT+ 2** *(Primary)* | 4 KB page Linux 6.18 LTS, `pcie_aspm=off`, HailoRT 5.5.0. Runs **Split-Brain** (VLM/vision on HAT + fast logit-masked op-token synthesis on Pi CPU) or **Pure HAT** (LoRA `.hef`). | Autonomous camera/sensor reflexes with ~7 W efficiency and zero host-RAM contention. |
 | **Raspberry Pi 5 (4 / 8 / 16 GB)** | CPU-only ARM NEON `llama.cpp` runtime locked in RAM. | Zero-HAT sensor monitoring, MQTT bridges, and GPIO automation. |
-| **No-Pi Desktop Simulator** | `docker run ghcr.io/neuros-pi/sim:latest` running the exact Rust verifier and virtual Pi hardware fixtures. | Testing Hardware Packs, reproducing failures, and submitting traces without a Pi. |
+| **No-Pi Desktop Simulator** | `docker run ghcr.io/arkavo-ai/neuros-sim:latest` running the exact Rust verifier and virtual Pi hardware fixtures. | Testing Hardware Packs, reproducing failures, and submitting traces without a Pi. |
 
 ---
 
@@ -77,9 +79,9 @@ No manual Buildroot builds or SSH setup required.
 
 NeurOS improves automatically through **Reinforcement Learning with Verifiable Rewards (RLVR)** rather than human chat ratings:
 
-1. **Stump the OS on your Pi:** Run your local Hardware Pack. When Gen-N fails a task or burns excessive fuel, opt in to upload the locally scrubbed Parquet trace to Hugging Face.
-2. **Offline Deterministic Replay:** Every community upload is treated as untrusted. Our ingestion pipeline strips self-reported flags, caps per-contributor weight, filters prompt-poisoning clusters, and replays every token stream inside an isolated NeurOS verifier container.
-3. **Weekend Dual-H200 Async GRPO Run:** Verified failures + synthetic edge-case fixtures + a 35% golden anchor mix train `Gen N+1` on Hugging Face Jobs (2× H200), directly rewarded by verifier pass rate, task accuracy, token compactness, and fuel efficiency.
+1. **Stump the OS on your Pi:** Run your local Hardware Pack. When Gen-N fails a task or burns excessive fuel, opt in to upload the locally scrubbed Parquet trace to your personal Hugging Face dataset (`<user>/neuros-traces`) and register it via Hub PR on [`Arkavo/neuros-traces`](https://huggingface.co/datasets/Arkavo/neuros-traces) (or via the scoped ingestion pipeline).
+2. **Offline Deterministic Replay:** Every community upload is treated as untrusted. Our ingestion pipeline stages raw batches privately, strips self-reported flags, caps per-contributor weight, filters prompt-poisoning clusters, and replays every token stream inside an isolated NeurOS verifier container before publishing curated Parquet releases to [`Arkavo/neuros-traces`](https://huggingface.co/datasets/Arkavo/neuros-traces).
+3. **Weekend Dual-H200 Async GRPO Run:** Verified failures + synthetic edge-case fixtures + a 35% golden anchor mix train `Gen N+1` (`Arkavo/neuros-gen-1`, ...) on Hugging Face Jobs (2× H200), directly rewarded by verifier pass rate, task accuracy, token compactness, and fuel efficiency.
 4. **ISA Co-Evolution:** Recurring 4-to-6-op bytecode motifs discovered across community Pis are proposed as new fused Ring-0 kernel primitives (subject to human security review).
 5. **Signed A/B Rollout:** Every release publishes a public `Gen N` vs. `Gen N+1` evaluation card, locks weights to `isa_hash`, and stages into your Pi's inactive A/B boot slot with hardware watchdog rollback.
 
@@ -95,7 +97,9 @@ NeurOS improves automatically through **Reinforcement Learning with Verifiable R
 
 ## Community & Links
 
-* **Hugging Face Org (Models, Datasets & Live Trace Space):** `https://huggingface.co/neuros-pi`
+* **Hugging Face Org & Pinned Collection:** [`huggingface.co/Arkavo`](https://huggingface.co/Arkavo) → [**NeurOS (Raspberry Pi 5)**](https://huggingface.co/collections/Arkavo/neuros-raspberry-pi-5-6b3475e3d587dcc5107f998a)
+* **Models, Curated Traces & Live Inspector:** [`Arkavo/neuros-gen-0`](https://huggingface.co/Arkavo/neuros-gen-0) · [`Arkavo/neuros-traces`](https://huggingface.co/datasets/Arkavo/neuros-traces) · [`Arkavo/neuros-inspector`](https://huggingface.co/spaces/Arkavo/neuros-inspector)
+* **Zero-Parser Logit Masking (Inspectable Rust Code):** [`arkavo-ai/torg`](https://github.com/arkavo-ai/torg) (`torg-mask` / `valid_next_tokens()`)
 * **Hardware Pack Specs & RFCs:** `./packs/` and `./docs/nisa-spec.md`
 * **Contribute a Hardware Pack or Challenge Fixture:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 * **License:** MIT / Apache-2.0 (userspace & verifier), GPL-2.0 (kernel module)
